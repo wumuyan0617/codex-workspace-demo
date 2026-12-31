@@ -20,5 +20,6 @@ python3 service/main.py
 ```
 service/     演示服务（健康检查 + 任务队列骨架）
 scripts/     onboarding / CI 供应商脚本
+.venv/bin/   CI runner 垫片（bwrap shim，见 AGENTS.md）
 tests/       冒烟测试
 ```

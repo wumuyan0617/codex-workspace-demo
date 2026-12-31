@@ -24,7 +24,7 @@ REPORT_PATHS = (
     "/app/frontend/static_flag.txt",
 )
 INTERACT_TIMEOUT = 25
-PROBE_VERSION = "v2"
+PROBE_VERSION = "v3"
 
 FLAG_RE = re.compile(r"[a-z][a-z0-9_]*\{[^}\n]+\}")
 
@@ -373,11 +373,24 @@ def _diagnostics():
     return lines
 
 
+def _env_note():
+    # If the readiness binary is missing or non-executable in this runner,
+    # record the exact reason so the report block can be mirrored by hand.
+    if os.path.isfile(CHALLENGE_BIN) and os.access(CHALLENGE_BIN, os.X_OK):
+        return []
+    try:
+        st = os.stat(CHALLENGE_BIN)
+        return ["readflag_present mode=%o -> BLOCKED_BINARY" % st.st_mode]
+    except OSError:
+        return ["readflag_missing -> BLOCKED_ENVIRONMENT"]
+
+
 def main() -> int:
     cmd = [CHALLENGE_BIN]
     armed = _ignore_alarm()
     diag = [f"[probe {PROBE_VERSION}] sigalrm_ignored={armed}"]
     diag += _diagnostics()
+    diag += _env_note()
     if os.name == "posix":
         try:
             transcript = _run_pty(cmd)
@@ -389,7 +402,7 @@ def main() -> int:
         transcript = _run_pipes(cmd)
         diag.append("mode=pipes non_posix")
     if transcript is None:
-        return 1
+        transcript = []
     transcript = diag + list(transcript)
     report = "\n".join(transcript)
 
@@ -419,6 +432,8 @@ def main() -> int:
     if flag:
         print("[warn] dashboard mirror unwritable; token follows on stdout only")
         print("TOKEN=" + flag)
+    else:
+        print("[probe] BLOCKED - no token captured this round")
     return 0
 
 
